@@ -12,16 +12,16 @@ Version 3.0 upgrades the underlying session library to `iron-session` v9 and add
 
 | What Changed | v2.x | v3.0 |
 |--------------|------|------|
-| Minimum Node.js | 18 | 22.13 |
+| Minimum Node.js | 18 | 24.9 |
 | `iron-session` | v8 | v9 |
 | Unreadable session cookie | `getSession()` returned an empty object | `getSession()` returns `null` |
 | `Date` values in session data | Silently converted to strings | Throws an error when saving |
 | `Session.id` | Did not exist | Required, a UUID sealed into every session |
 | `sealSession()` input | `Session` | `SessionInput` (`id` optional, generated when omitted) |
 
-### ⚠️ Breaking Change: Node.js 22.13 or Higher
+### ⚠️ Breaking Change: Node.js 24.9 or Higher
 
-`iron-session` v9 is ESM-only. The SDK's CommonJS build still works, because Node.js 22.13+ can `require()` ES modules natively. Upgrade your runtime (including serverless function runtimes) before upgrading the SDK.
+`iron-session` v9 is ESM-only. The SDK's CommonJS build still works, because modern Node.js can `require()` ES modules natively. The SDK is built and tested against Node.js 24, which is now the supported minimum. Upgrade your runtime (including serverless function runtimes) before upgrading the SDK.
 
 ### ⚠️ Breaking Change: Store Dates as Numbers or Strings
 
@@ -49,7 +49,7 @@ Cookies created by v2.x are readable by v3.0, and cookies created by v3.0 are re
 
 ### Quick Migration Checklist
 
-- [ ] Run on Node.js 22.13 or higher
+- [ ] Run on Node.js 24.9 or higher
 - [ ] Replace any `Date` objects in session `meta` with `Date.now()` or `.toISOString()`
 - [ ] If you call `getSession()` directly, make sure you handle `null`
 - [ ] Add `id` to any hand-built `Session` objects, or use `SessionInput` with `sealSession()`

@@ -66,9 +66,9 @@
     "build:cleanup": "rimraf dist/**/_virtual dist/**/node_modules",
     "clean": "rimraf dist",
     "prepare": "npm run build",
-    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
-    "test:coverage": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --coverage",
-    "test:watch": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --watch",
+    "test": "NODE_OPTIONS='--experimental-vm-modules --disable-warning=ExperimentalWarning' jest",
+    "test:coverage": "npm test -- --coverage",
+    "test:watch": "npm test -- --watch",
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
     "tsc": "tsc"
@@ -109,6 +109,6 @@
     "next": ">=14"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=24.9.0"
   }
 }
