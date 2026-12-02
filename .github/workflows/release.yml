@@ -33,7 +33,7 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # Specify a different token to allow pushing changes to main later
         with:
           token: ${{ secrets.ADMIN_GITHUB_TOKEN }}
@@ -90,12 +90,12 @@ jobs:
 
       - name: Publish Release
         id: release
-        uses: release-drafter/release-drafter@v5
+        uses: release-drafter/release-drafter@v7
         with:
           version: ${{ env.RELEASE_TAG }}
           publish: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.ADMIN_GITHUB_TOKEN }}
+          # v7 takes the token as an input (default: github.token), not from the GITHUB_TOKEN env var
+          token: ${{ secrets.ADMIN_GITHUB_TOKEN }}
 
       - name: Merge release back into dev
         uses: devmasx/merge-branch@v1.3.1
@@ -105,12 +105,21 @@ jobs:
           target_branch: dev
           github_token: ${{ secrets.ADMIN_GITHUB_TOKEN }}
 
-      # Set up Node.js for npm publishing
+      # Read Node.js version from .nvmrc
+      - name: Read .nvmrc
+        id: nvmrc
+        run: echo "node-version=$(cat .nvmrc)" >> $GITHUB_OUTPUT
+
+      # Set up Node.js for npm publishing with OIDC trusted publishing
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: ${{ steps.nvmrc.outputs.node-version }}
           registry-url: 'https://registry.npmjs.org'
+
+      # Ensure npm 11.5.1+ for OIDC trusted publishing support
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@latest
 
       # Install dependencies and build the package
       - name: Install dependencies
@@ -119,18 +128,19 @@ jobs:
       - name: Build package
         run: npm run build
 
-      # Publish to npm with appropriate tag
+      # Publish to npm using OIDC trusted publishing (no token needed)
+      # Provenance is automatically generated with trusted publishing
       - name: Publish to npm (latest)
         if: ${{ !contains(github.event.pull_request.labels.*.name, 'alpha') && !contains(github.event.pull_request.labels.*.name, 'beta') && !contains(github.event.pull_request.labels.*.name, 'rc') }}
-        run: npm publish --provenance --access public
+        run: npm publish --access public
 
       - name: Publish to npm (prerelease)
         if: ${{ contains(github.event.pull_request.labels.*.name, 'alpha') || contains(github.event.pull_request.labels.*.name, 'beta') || contains(github.event.pull_request.labels.*.name, 'rc') }}
         run: |
           if [[ "${{ contains(github.event.pull_request.labels.*.name, 'alpha') }}" == "true" ]]; then
-            npm publish --tag alpha --provenance --access public
+            npm publish --tag alpha --access public
           elif [[ "${{ contains(github.event.pull_request.labels.*.name, 'beta') }}" == "true" ]]; then
-            npm publish --tag beta --provenance --access public
+            npm publish --tag beta --access public
           elif [[ "${{ contains(github.event.pull_request.labels.*.name, 'rc') }}" == "true" ]]; then
-            npm publish --tag rc --provenance --access public
+            npm publish --tag rc --access public
           fi

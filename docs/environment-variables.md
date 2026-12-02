@@ -129,6 +129,17 @@ MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...
 ADAPT_AUTH_SESSION_NAME="adapt-auth"
 ```
 
+#### `ADAPT_AUTH_SESSION_EXPIRES_IN`
+
+**Description**: Session cookie lifetime in seconds. `cookie.maxAge` in code takes precedence. Sessions cannot last longer than 14 days, whatever this is set to. See [Session Lifetime](./configuration.md#session-lifetime).  
+**Type**: `number` (seconds)  
+**Default**: Not set. The encrypted cookie then lasts 14 days.  
+**Example**: `28800` (8 hours)  
+
+```bash
+ADAPT_AUTH_SESSION_EXPIRES_IN="28800"
+```
+
 ### Development Configuration
 
 #### `NODE_ENV`

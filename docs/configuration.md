@@ -117,7 +117,34 @@ const auth = createAdaptNext({
 | `cookie.sameSite` | `string` | `'lax'` | SameSite cookie attribute |
 | `cookie.path` | `string` | `'/'` | Cookie path |
 | `cookie.domain` | `string` | `undefined` | Cookie domain |
+| `cookie.maxAge` | `number` | `undefined` | Cookie lifetime in seconds. See [Session Lifetime](#session-lifetime) |
 | `cookieSizeThreshold` | `number` | `3500` | Warn when cookie exceeds this size |
+
+### Session Lifetime
+
+A session ends at the earliest of three limits:
+
+| Limit | Default | How to change it |
+|-------|---------|------------------|
+| Cookie `Max-Age` | 14 days (minus 60 seconds) for the encrypted cookie | `cookie.maxAge` or `ADAPT_AUTH_SESSION_EXPIRES_IN` |
+| Sealed data expiry | 14 days after the session was last saved | Not configurable |
+| `Session.expiresAt` | `0` (no limit) | Set it with `updateSession()` |
+
+What this means in practice:
+
+- **The default is not a browser-session cookie.** Without `cookie.maxAge`, the encrypted cookie stays for 14 days, even after the browser closes. Set `cookie.maxAge` if you need a shorter lifetime.
+- **14 days is the maximum.** The sealed data expires 14 days after it was last saved, whatever `cookie.maxAge` says. A larger value only keeps an expired cookie in the browser.
+- **Saving restarts the 14 days.** `createSession()`, `updateSession()` and `refreshSession()` all re-seal the cookie, so calling `refreshSession()` on each request gives a sliding session.
+- **The JS-readable `<name>-session` cookie** uses `cookie.maxAge` when it is set. Without it, that cookie ends when the browser closes while the encrypted cookie remains. So after a browser restart, client-side `isAuthenticated()` can report `false` while the server still accepts the session.
+
+```typescript
+// Sessions last at most 8 hours
+session: {
+  name: 'adapt-auth-session',
+  secret: process.env.ADAPT_AUTH_SESSION_SECRET!,
+  cookie: { maxAge: 8 * 60 * 60 },
+}
+```
 
 ## Callback Functions
 
