@@ -18,7 +18,7 @@ const sessionData: SessionInput = { // `id` is generated when omitted
   user: testUser,
   meta: { role: 'admin', theme: 'dark' },
   issuedAt: Date.now(),
-  expiresAt: 0 // Session cookie (expires when browser closes)
+  expiresAt: 0 // No SDK-level expiry (the cookie and seal lifetimes still apply)
 };
 
 // Configuration (same as you'd use for SessionManager)

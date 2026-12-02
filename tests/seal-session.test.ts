@@ -240,5 +240,30 @@ describe('SessionManager.sealSession', () => {
       expect(await sessionManager.refreshSession()).toBeNull();
       expect(set).not.toHaveBeenCalled();
     });
+
+    const makeLogger = () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() });
+
+    it('should log a warning with the reason when the cookie cannot be decrypted', async () => {
+      const sealedValue = await SessionManager.sealSession(testSessionData, otherSecretConfig);
+      const { store } = makeCookieStore(sealedValue);
+      const logger = makeLogger();
+
+      await new SessionManager(store, testSessionConfig, logger).getSession();
+
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('could not be decrypted'),
+        { reason: 'invalid' }
+      );
+    });
+
+    it('should not log a warning for a valid cookie', async () => {
+      const sealedValue = await SessionManager.sealSession(testSessionData, testSessionConfig);
+      const { store } = makeCookieStore(sealedValue);
+      const logger = makeLogger();
+
+      expect(await new SessionManager(store, testSessionConfig, logger).getSession()).not.toBeNull();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
   });
 });

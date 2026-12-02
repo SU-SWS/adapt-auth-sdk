@@ -12,20 +12,39 @@ Version 3.0 upgrades the underlying session library to `iron-session` v9 and add
 
 | What Changed | v2.x | v3.0 |
 |--------------|------|------|
-| Minimum Node.js | 18 | 24.9 |
+| Minimum Node.js | 18 | 22.13 |
 | `iron-session` | v8 | v9 |
 | Unreadable session cookie | `getSession()` returned an empty object | `getSession()` returns `null` |
-| `Date` values in session data | Silently converted to strings | Throws an error when saving |
+| Values that are not plain JSON (`Date`, `URL`, `Map`, ...) | Silently converted or dropped | Throws an error when saving |
+| Jest tests that load the SDK | Worked with default settings | Need Node.js 24.9+ and `--experimental-vm-modules` |
 | `Session.id` | Did not exist | Required, a UUID sealed into every session |
 | `sealSession()` input | `Session` | `SessionInput` (`id` optional, generated when omitted) |
 
-### ⚠️ Breaking Change: Node.js 24.9 or Higher
+### ⚠️ Breaking Change: Node.js 22.13 or Higher
 
-`iron-session` v9 is ESM-only. The SDK's CommonJS build still works, because modern Node.js can `require()` ES modules natively. The SDK is built and tested against Node.js 24, which is now the supported minimum. Upgrade your runtime (including serverless function runtimes) before upgrading the SDK.
+`iron-session` v9 is ESM-only and requires Node.js 22.13 or higher. The SDK's CommonJS build still works, because Node.js 22.13+ can `require()` ES modules natively. Upgrade your runtime (including serverless function runtimes) before upgrading the SDK.
 
-### ⚠️ Breaking Change: Store Dates as Numbers or Strings
+### ⚠️ Breaking Change: Session Data Must Be Plain JSON
 
-If you put `Date` objects in `meta`, save them as timestamps or ISO strings instead:
+`iron-session` v9 refuses to save anything that does not survive a JSON round trip. v2.x converted most of these values or dropped them without telling you. v3.0 throws when the session is saved.
+
+This applies to everything in the session, not just `meta`:
+
+- `meta` passed to `createSession()` or `updateSession()`
+- The `user` object, including any `user` returned by a custom `mapProfile` callback
+- Data passed to `sealSession()`
+
+| Not allowed | Store instead |
+|-------------|---------------|
+| `Date` | `Date.now()` or `date.toISOString()` |
+| `URL` or any other class instance | A plain object, or a string such as `url.href` |
+| `Map`, `Set` | A plain object or an array |
+| `BigInt` | A string |
+| Functions | Leave them out |
+| `NaN`, `Infinity` | `null`, or leave the key out |
+| `undefined` inside an array | `null`, or filter it out |
+
+An `undefined` object property is still fine. It is left out, as before.
 
 ```typescript
 // v2.x: silently stored as a string, read back as a string (not a Date)
@@ -34,6 +53,46 @@ await sessionManager.updateSession({ meta: { lastSeen: new Date() } });
 // v3.0
 await sessionManager.updateSession({ meta: { lastSeen: Date.now() } });
 ```
+
+A custom `mapProfile` deserves the most attention, because the error happens during login. If it returns a value that is not plain JSON, `createSession()` throws and the SAML callback fails, so nobody can sign in. Avoid spreading the raw SAML `profile` into the user, because it includes functions:
+
+```typescript
+// v3.0: throws at login (profile contains functions such as getAssertionXml)
+mapProfile: (profile) => ({ ...profile, id: profile.encodedSUID }),
+
+// v3.0: copy only the fields you need
+mapProfile: (profile) => ({
+  id: profile.encodedSUID,
+  email: `${profile.userName}@stanford.edu`,
+  name: [profile.firstName, profile.lastName].filter(Boolean).join(' '),
+}),
+```
+
+The error names the offending value, for example `session.user.profileUrl is a URL`.
+
+### ⚠️ Breaking Change: Jest Tests That Load the SDK
+
+Jest does not use Node.js's own `require()`, so it cannot load the ESM-only `iron-session` with its default settings. Test files that import the SDK, directly or through your own modules, fail with:
+
+```
+Must use import to load ES Module: .../node_modules/iron-session/dist/index.js
+```
+
+Tests that replace the SDK with a mock factory, such as `jest.mock('@/lib/auth', () => ({ ... }))`, never load it and are not affected.
+
+**On Node.js 24.9 or higher**, run Jest with `--experimental-vm-modules`:
+
+```json
+{
+  "scripts": {
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js"
+  }
+}
+```
+
+**On Node.js 22**, Jest cannot load `iron-session` even with that flag. Either run your tests on Node.js 24.9+, or [have Jest transform](https://jestjs.io/docs/configuration#transformignorepatterns-arraystring) `iron-session` and its ESM dependencies (`iron-webcrypto`, `uint8array-extras`, `cookie`) by excluding them from `transformIgnorePatterns`.
+
+Other test runners that support ESM natively, such as Vitest, need no changes.
 
 ### Behavior Fix: Invalid Cookies Return `null`
 
@@ -49,8 +108,9 @@ Cookies created by v2.x are readable by v3.0, and cookies created by v3.0 are re
 
 ### Quick Migration Checklist
 
-- [ ] Run on Node.js 24.9 or higher
-- [ ] Replace any `Date` objects in session `meta` with `Date.now()` or `.toISOString()`
+- [ ] Run on Node.js 22.13 or higher
+- [ ] Make sure session data is plain JSON: no `Date`, `URL`, `Map`, `Set` or other class instances in `meta`, in `user`, or in what a custom `mapProfile` returns
+- [ ] If your Jest tests load the SDK, run them on Node.js 24.9+ with `--experimental-vm-modules`
 - [ ] If you call `getSession()` directly, make sure you handle `null`
 - [ ] Add `id` to any hand-built `Session` objects, or use `SessionInput` with `sealSession()`
 
@@ -301,7 +361,7 @@ This section provides a detailed mapping of environment variables from v1.x to v
 | `ADAPT_AUTH_SAML_CERT` | `ADAPT_AUTH_SAML_CERT` | ✅ **Same** | IdP certificate (required) |
 | `ADAPT_AUTH_SESSION_SECRET` | `ADAPT_AUTH_SESSION_SECRET` | ✅ **Same** | Session encryption secret (required) |
 | `ADAPT_AUTH_SAML_RETURN_ORIGIN` | `ADAPT_AUTH_SAML_CALLBACK_ORIGIN` | 🔄 **Renamed** | Application base URL (required) |
-| `ADAPT_AUTH_SESSION_EXPIRES_IN` | `ADAPT_AUTH_SESSION_EXPIRES_IN` | ✅ **Same** | Sessions default to expire when browser closes |
+| `ADAPT_AUTH_SESSION_EXPIRES_IN` | `ADAPT_AUTH_SESSION_EXPIRES_IN` | ✅ **Same** | Session cookie max age in seconds. See [Session Lifetime](./configuration.md#session-lifetime) |
 
 
 ### Optional Variables (Still Supported)

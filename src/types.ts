@@ -237,7 +237,12 @@ export interface OptionalSessionConfig {
     domain?: string;
 
     /**
-     * Cookie max age in seconds (optional, default is session cookie)
+     * Cookie max age in seconds (optional).
+     *
+     * When omitted, the encrypted session cookie lasts 14 days (iron-session's
+     * default) and the JS-readable `-session` cookie ends when the browser closes.
+     * When set, both cookies use this value. Sealed session data expires after
+     * 14 days regardless, so values above 1209600 do not extend a session.
      */
     maxAge?: number;
   };

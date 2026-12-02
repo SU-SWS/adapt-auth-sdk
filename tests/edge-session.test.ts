@@ -1,5 +1,6 @@
 import { EdgeSessionReader, EdgeCookieParser, createEdgeSessionReader, getUserIdFromRequest, getUserIdFromCookie } from '../src/edge-session';
 import { Session } from '../src/types';
+import { sealData } from 'iron-session';
 
 describe('EdgeSessionReader', () => {
   const testSecret = 'test-secret-32-characters-long!!';
@@ -216,7 +217,7 @@ describe('Edge Session Integration', () => {
         department: 'Engineering'
       },
       issuedAt: Date.now(),
-      expiresAt: 0 // Session cookie (expires when browser closes)
+      expiresAt: 0 // No SDK-level expiry
     };
 
     // Test session validation logic
@@ -263,5 +264,49 @@ describe('getUserIdFromCookie', () => {
   it('should return null for invalid cookie data', async () => {
     const userId = await getUserIdFromCookie('invalid-data', 'test-secret-32-characters-long!!');
     expect(userId).toBeNull();
+  });
+});
+describe('EdgeSessionReader unseal error logging', () => {
+  const secret = 'test-secret-32-characters-long!!';
+  const cookieName = 'test-session';
+
+  const sealWithOtherSecret = () =>
+    sealData(
+      { user: { id: 'user123' }, issuedAt: Date.now(), expiresAt: 0 },
+      { password: 'a-different-secret-32-characters!' }
+    );
+
+  it('warns with the reason when the cookie cannot be decrypted', async () => {
+    const logger = { debug: jest.fn(), warn: jest.fn() };
+    const reader = new EdgeSessionReader(secret, cookieName, logger);
+
+    expect(await reader.decryptSession(await sealWithOtherSecret())).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('could not be decrypted'),
+      { reason: 'invalid' }
+    );
+  });
+
+  it('falls back to debug for loggers without warn', async () => {
+    const logger = { debug: jest.fn() };
+    const reader = new EdgeSessionReader(secret, cookieName, logger);
+
+    expect(await reader.decryptSession(await sealWithOtherSecret())).toBeNull();
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.stringContaining('could not be decrypted'),
+      { reason: 'invalid' }
+    );
+  });
+
+  it('does not warn for a valid cookie', async () => {
+    const logger = { debug: jest.fn(), warn: jest.fn() };
+    const reader = new EdgeSessionReader(secret, cookieName, logger);
+    const sealed = await sealData(
+      { id: 'session-1', user: { id: 'user123' }, issuedAt: Date.now(), expiresAt: 0 },
+      { password: secret }
+    );
+
+    expect(await reader.decryptSession(sealed)).not.toBeNull();
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });

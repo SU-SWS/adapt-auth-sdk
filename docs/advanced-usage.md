@@ -130,7 +130,7 @@ const testSession: SessionInput = { // `id` is generated when omitted
   user: testUser,
   meta: { roles: ['admin'], theme: 'dark' },
   issuedAt: Date.now(),
-  expiresAt: 0 // Session cookie
+  expiresAt: 0 // No SDK-level expiry (see Session Lifetime in configuration.md)
 };
 
 const sessionConfig = {

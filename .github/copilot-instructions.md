@@ -8,7 +8,7 @@ For Copilot: Build a framework-agnostic authentication library in TypeScript usi
 
 0) Scope & Goals
 
-Runtime: Node 24.9+ (Web Crypto available). Serverless friendly. No in-memory state.
+Runtime: Node 22.13+ (Web Crypto available). Serverless friendly. No in-memory state. Development and tests use Node 24.9+ (see .nvmrc), because Jest needs it to load ESM-only dependencies.
 
 Flows: SP‑initiated SAML only (AuthnRequest → IdP → ACS). IdP‑initiated login is out of scope.
 

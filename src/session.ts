@@ -17,7 +17,7 @@
  * @module session
  */
 
-import { getIronSession } from 'iron-session';
+import { getIronSession, type UnsealErrorReason } from 'iron-session';
 import { Session, SessionInput, SessionConfig, User, Logger } from './types.js';
 import { AuthUtils } from './utils.js';
 import { DefaultLogger } from './logger.js';
@@ -154,7 +154,7 @@ export class SessionManager {
     config: SessionConfig,
     logger?: Logger
   ) {
-    // Build cookie options - omit maxAge entirely for session cookies
+    // Build cookie options. maxAge is only added when configured (see below).
     const cookieOptions: CookieOptions = {
       httpOnly: true,
       secure: true,
@@ -163,8 +163,13 @@ export class SessionManager {
       ...config.cookie,
     };
 
-    // Only set maxAge if explicitly provided via env var or config
-    // Omitting maxAge creates a session cookie (expires when browser closes)
+    // Only set maxAge if explicitly provided via env var or config.
+    // When maxAge is omitted, iron-session gives the main cookie its default
+    // lifetime (14 days, minus 60 seconds of clock skew); it does NOT become a
+    // browser-session cookie. The JS-readable `-session` cookie has no maxAge
+    // in that case, so it does end when the browser closes.
+    // Either way, the sealed data itself expires after 14 days (iron-session's
+    // default TTL), so a maxAge longer than that cannot extend a session.
     // Setting maxAge to 0 would immediately expire the cookie!
     if (process.env.ADAPT_AUTH_SESSION_EXPIRES_IN) {
       cookieOptions.maxAge = parseInt(process.env.ADAPT_AUTH_SESSION_EXPIRES_IN, 10);
@@ -229,11 +234,13 @@ export class SessionManager {
           cookieName: this.config.name,
           password: this.config.secret,
           cookieOptions: this.config.cookie,
+          onUnsealError: (reason) => this.logUnsealError(reason),
         }
       );
 
       // iron-session yields an empty object when the cookie cannot be
       // unsealed (wrong secret, tampering, corruption). Treat it as no session.
+      // The reason was already logged by logUnsealError.
       if (!session.user) {
         this.logger.debug('Session cookie present but contains no user');
         return null;
@@ -251,6 +258,29 @@ export class SessionManager {
       this.logger.error('Failed to get session', { error: error instanceof Error ? error.message : 'Unknown error' });
       return null;
     }
+  }
+
+  /**
+   * Log why iron-session could not unseal the session cookie.
+   *
+   * An expired seal is how sessions normally end, so it is logged at debug.
+   * The other reasons are logged as warnings: they mean the session secret
+   * changed (signing every user out) or the cookie was modified.
+   *
+   * @param reason - Failure reason reported by iron-session
+   */
+  private logUnsealError(reason: UnsealErrorReason): void {
+    if (reason === 'expired') {
+      this.logger.debug('Session cookie expired', { reason });
+      return;
+    }
+
+    this.logger.warn(
+      reason === 'unknown-password'
+        ? 'Session cookie was sealed with a secret that is not configured'
+        : 'Session cookie could not be decrypted: the session secret changed, or the cookie was modified',
+      { reason }
+    );
   }
 
   /**
@@ -280,7 +310,7 @@ export class SessionManager {
       user,
       meta,
       issuedAt: now,
-      expiresAt: 0, // Session expires when browser closes
+      expiresAt: 0, // No SDK-level expiry; the cookie and seal lifetimes still apply
     };
 
     try {
