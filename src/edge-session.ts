@@ -21,7 +21,7 @@ import {
   Session,
   User
 } from './types.js';
-import { unsealData } from 'iron-session';
+import { unsealData, type UnsealErrorReason } from 'iron-session';
 
 /**
  * Simple edge-compatible logger for debugging
@@ -32,6 +32,8 @@ import { unsealData } from 'iron-session';
 interface EdgeLogger {
   /** Debug logging (typically only enabled in verbose mode) */
   debug(message: string, meta?: Record<string, unknown>): void;
+  /** Warning logging (optional; falls back to `debug` when omitted) */
+  warn?(message: string, meta?: Record<string, unknown>): void;
 }
 
 /**
@@ -61,6 +63,15 @@ class EdgeConsoleLogger implements EdgeLogger {
     if (this.verbose) {
       console.log(`[DEBUG] ${message}`, meta || {});
     }
+  }
+
+  /**
+   * Log a warning. Always logged, regardless of verbose mode.
+   * @param message - Warning message
+   * @param meta - Optional metadata object
+   */
+  warn(message: string, meta?: Record<string, unknown>): void {
+    console.warn(`[WARN] ${message}`, meta || {});
   }
 }
 
@@ -374,6 +385,32 @@ export class EdgeSessionReader {
   }
 
   /**
+   * Log why iron-session could not unseal the session cookie.
+   *
+   * An expired seal is how sessions normally end, so it is logged at debug.
+   * The other reasons are logged as warnings: they mean the session secret
+   * changed (signing every user out) or the cookie was modified.
+   *
+   * @param reason - Failure reason reported by iron-session
+   */
+  private logUnsealError(reason: UnsealErrorReason): void {
+    if (reason === 'expired') {
+      this.logger.debug('Session cookie expired', { reason });
+      return;
+    }
+
+    const message = reason === 'unknown-password'
+      ? 'Session cookie was sealed with a secret that is not configured'
+      : 'Session cookie could not be decrypted: the session secret changed, or the cookie was modified';
+
+    if (this.logger.warn) {
+      this.logger.warn(message, { reason });
+    } else {
+      this.logger.debug(message, { reason });
+    }
+  }
+
+  /**
    * Decrypt iron-session cookie value using iron-session's unsealData
    *
    * @param cookieValue - Encrypted cookie value
@@ -384,6 +421,7 @@ export class EdgeSessionReader {
       // Use iron-session's unsealData function directly
       const sessionData = await unsealData<Session>(cookieValue, {
         password: this.secret,
+        onUnsealError: (reason) => this.logUnsealError(reason),
       });
 
       // Validate session

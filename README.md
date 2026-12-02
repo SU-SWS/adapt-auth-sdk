@@ -275,6 +275,8 @@ GNU Version 3 License - see [LICENSE](./LICENSE) for details.
 
 Contributions are welcome! Please read our contributing guidelines and submit pull requests to our GitHub repository.
 
+The SDK runs on Node.js 22.13+, but developing it needs Node.js 24.9+ (run `nvm use` to pick up `.nvmrc`), because Jest needs that version to load the SDK's ESM-only dependencies.
+
 ## Security
 
 Security issues should be reported privately. Please do not open public GitHub issues for security vulnerabilities.
