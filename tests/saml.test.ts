@@ -82,6 +82,38 @@ describe('SAMLProvider', () => {
 
       if (originalCert) process.env.ADAPT_AUTH_SAML_CERT = originalCert;
     });
+
+    test('should set the node-saml options that have a single correct value', () => {
+      const provider = new SAMLProvider(validConfig, logger);
+
+      expect((provider as any).provider.options).toMatchObject({
+        validateInResponseTo: 'never',
+        signatureAlgorithm: 'sha256',
+        digestAlgorithm: 'sha256',
+      });
+    });
+
+    test('should leave issuer and replay checks off by default', () => {
+      const { options } = (new SAMLProvider(validConfig, logger) as any).provider;
+
+      expect(options.idpIssuer).toBeUndefined();
+      expect(options.rejectReplayedAssertions).toBe(false);
+    });
+
+    test('should pass configured checks and signature algorithm to node-saml', () => {
+      const provider = new SAMLProvider({
+        ...validConfig,
+        idpIssuer: 'https://idp.example.com/entity',
+        rejectReplayedAssertions: true,
+        signatureAlgorithm: 'sha512',
+      }, logger);
+
+      expect((provider as any).provider.options).toMatchObject({
+        idpIssuer: 'https://idp.example.com/entity',
+        rejectReplayedAssertions: true,
+        signatureAlgorithm: 'sha512',
+      });
+    });
   });
 
   describe('getLoginUrl', () => {
