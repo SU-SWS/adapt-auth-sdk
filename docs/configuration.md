@@ -98,6 +98,25 @@ const auth = createAdaptNext({
 | `wantAssertionsSigned` | `boolean` | `true` | Require signed SAML assertions |
 | `wantAuthnResponseSigned` | `boolean` | `true` | Require signed SAML responses |
 | `acceptedClockSkewMs` | `number` | `60000` | Allowed clock skew in milliseconds |
+| `idpIssuer` | `string \| false` | `undefined` | Entity ID of the IdP. See [Issuer and Replay Checks](#issuer-and-replay-checks) |
+| `rejectReplayedAssertions` | `boolean` | `undefined` | Reject an assertion that was already received. See [Issuer and Replay Checks](#issuer-and-replay-checks) |
+
+### Issuer and Replay Checks
+
+Both checks are off unless you set them. Until you do, `node-saml` prints a deprecation warning for each one when the app starts, because its next major version requires `idpIssuer` and rejects replayed assertions.
+
+- **`idpIssuer`**: set it to the `entityID` in your IdP's metadata. Responses from any other issuer are then rejected. A wrong value blocks every login, so test it first. Use `false` to skip the check and silence the warning.
+- **`rejectReplayedAssertions`**: set it to `true` to reject a second use of the same assertion. Set it to `false` to keep accepting them and silence the warning.
+  - Received IDs are kept in memory for each `SAMLProvider` instance. On serverless or multi-server hosting, a replay that reaches a different instance is not detected.
+  - Resubmitting the login response, for example by refreshing the callback page, fails instead of signing the user in again.
+
+```typescript
+saml: {
+  // ...required options
+  idpIssuer: 'https://idp.example.edu/entity-id',
+  rejectReplayedAssertions: true,
+}
+```
 
 ## Session Configuration Options
 
