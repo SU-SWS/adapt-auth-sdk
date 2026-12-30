@@ -16,7 +16,7 @@
  * @module saml
  */
 
-import { SAML, SamlConfig as NodeSamlConfig } from '@node-saml/node-saml';
+import { SAML, SamlConfig as NodeSamlConfig, ValidateInResponseTo } from '@node-saml/node-saml';
 import {
   SamlConfig,
   SAMLProfile,
@@ -124,6 +124,10 @@ export class SAMLProvider {
       wantAuthnResponseSigned: config.wantAuthnResponseSigned ?? true,
       acceptedClockSkewMs: config.acceptedClockSkewMs ?? 60000,
 
+      // No defaults: when unset, node-saml skips the check and warns that a choice is needed
+      idpIssuer: config.idpIssuer,
+      rejectReplayedAssertions: config.rejectReplayedAssertions,
+
       // Additional parameters with defaults
       additionalParams: config.additionalParams || {},
       additionalAuthorizeParams: config.additionalAuthorizeParams || {},
@@ -149,6 +153,12 @@ export class SAMLProvider {
       wantAssertionsSigned: samlConfig.wantAssertionsSigned,
       wantAuthnResponseSigned: samlConfig.wantAuthnResponseSigned,
       acceptedClockSkewMs: samlConfig.acceptedClockSkewMs,
+      idpIssuer: samlConfig.idpIssuer,
+      rejectReplayedAssertions: samlConfig.rejectReplayedAssertions,
+      signatureAlgorithm: samlConfig.signatureAlgorithm,
+      digestAlgorithm: 'sha256',
+      // The Stanford service provider issues the AuthnRequest, so there is no request ID to match here
+      validateInResponseTo: ValidateInResponseTo.never,
       allowCreate: samlConfig.allowCreate,
       callbackUrl: samlConfig.callbackUrl,
       // Convert additionalParams to strings for node-saml compatibility

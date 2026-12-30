@@ -149,6 +149,21 @@ export interface OptionalSamlConfig {
   acceptedClockSkewMs?: number;
 
   /**
+   * Entity ID of the IdP. Responses from any other issuer are rejected.
+   * Set to `false` to skip the check without a deprecation warning.
+   * @default undefined (not checked, and node-saml shows a deprecation warning)
+   */
+  idpIssuer?: string | false;
+
+  /**
+   * Reject a SAML assertion that has already been received.
+   * Received IDs are kept in memory per SAMLProvider instance, so a replay sent
+   * to another server or serverless instance is not detected.
+   * @default undefined (not checked, and node-saml shows a deprecation warning)
+   */
+  rejectReplayedAssertions?: boolean;
+
+  /**
    * SAML signature algorithm
    * @default 'sha256'
    */
