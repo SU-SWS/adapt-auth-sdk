@@ -1,6 +1,6 @@
 {
   "name": "adapt-auth-sdk",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Provides all the functionality needed to easily integrate your Javascript web applications with Stanford SAML federated identity provider.",
   "type": "module",
   "main": "./dist/cjs/index.cjs",
@@ -84,7 +84,7 @@
   },
   "homepage": "https://github.com/SU-SWS/adapt-auth-sdk#readme",
   "dependencies": {
-    "@node-saml/node-saml": "^5.2.0",
+    "@node-saml/node-saml": "^5.3.0",
     "iron-session": "^9.0.1"
   },
   "devDependencies": {
